@@ -5,11 +5,11 @@
         "nixpkgs": "nixpkgs"
       },
       "locked": {
-        "lastModified": 1795741796,
-        "narHash": "sha256-gyIgPjVLHw9UCikGpsprpmnF4gdpgXEkdLC1SEB9e3Y=",
+        "lastModified": 1797319111,
+        "narHash": "sha256-6h00ETJaX7T3EntxB4gNWPNGO8JX1/lhmBn4FU+qDh8=",
         "owner": "au-ts",
         "repo": "machine-locks",
-        "rev": "b2a804de86bf020de92f982abd425a5ca249b71d",
+        "rev": "b26b03378a4d4e6cccc26ba1205eba69caef1d20",
         "type": "github"
       },
       "original": {
