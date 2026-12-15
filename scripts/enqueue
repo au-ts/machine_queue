@@ -1,6 +1,6 @@
 #!/bin/sh
 #
-# Copyright 2021 UNSW, Sydney
+# Copyright 2026 UNSW, Sydney
 #
 # SPDX-License-Identifier: GPL-2.0-only
 
@@ -49,8 +49,7 @@ EnqueueUsage() {
 Enqueue() {
     # Parse the command line
     file_count=0
-    retry_period=8
-    total_retries=-1
+    total_retries=""
     logfile=""
     interact=""
     no_lock_mods=false
@@ -61,7 +60,7 @@ Enqueue() {
     files=""
     system=""
     linux=""
-    key="0"
+    key=""
     while [ "$#" -ne 0 ]; do
         case "$1" in
             -L)
@@ -136,10 +135,6 @@ Enqueue() {
             -k)
                 shift
                 key="$1"
-            ;;
-            -w)
-                shift
-                retry_period="$1"
             ;;
             -t)
                 shift
@@ -216,9 +211,10 @@ Enqueue() {
     fi
 
     if ${no_lock_mods} ; then
+        # replace
         if ! LockIOwn "${system}"; then
             echo "Failed to run because you said you own the lock (-n flag), but you don't!"
-            LockSystemPrintInfo "${system}"
+            machine-locks-client sem info "${system}"
             exit 1
         fi
     else
@@ -226,16 +222,29 @@ Enqueue() {
 
         # Print out potentially useful information to the user about
         # the current status of the lock
-        LockSystemPrintInfo "${system}"
+        machine-locks-client sem info "${system}"
 
-        # We can setup the trap early as we check if we actually own the
-        # the lock before releasing it
-        trap "UnlockSystem \"${system}\" 0 \"${key}\"; exit 1" ${SIGNALS}
+        if [ $completion_timeout -eq  -1 ]; then
+            timeout_opt="--no-timeout"
+        else
+            # Have a grace period of 60 seconds between completion timeout and the lock being released
+            # to allow machine to reboot
+            timeout_opt="--timeout $((completion_timeout + 60))"
+        fi
 
-        if ! LockSystem "${system}" "${retry_period}" "${total_retries}" "${key}"; then
+        # machine-locks-client sets up its own trap to cancel the job on failure/signal
+        if ! acquire_out=$(machine-locks-client sem acquire \
+                            ${total_retries:+--num-retries $total_retries} \
+                            ${timeout_opt} \
+                            ${key:+--job-name "$key"} \
+                            "$system"); then
             echo "Failed to acquire lock for system (${system})"
             exit 2
         fi
+        job_id=$(printf "%s\n" "$acquire_out" | jq -Rr "fromjson? | .id // empty")
+
+        # Can only set up trap after job_id provided
+        trap "machine-locks-client sem release "$job_id"; exit 1" ${SIGNALS}
     fi
 
     echo "Lock acquired, we are allowed to run"
@@ -260,7 +269,7 @@ Enqueue() {
     fi
 
     if ! ${no_lock_mods} ; then
-        UnlockSystem "${system}" 0 "${key}"
+        machine-locks-client sem release "$job_id"
         trap "exit 1" ${SIGNALS}
     fi
 
