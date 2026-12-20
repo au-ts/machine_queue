@@ -13,7 +13,7 @@ RemoteCommandOn() {
     host="$1"
     shift
     cmd="$@"
-    ssh -tt -oLogLevel=quiet "${host}" "stty isig -onlcr -echoctl -echo ; $cmd"
+    ssh -tt -oLogLevel=DEBUG1 "${host}" "stty isig -onlcr -echoctl -echo ; $cmd"
     return $?
 }
 
